@@ -258,7 +258,13 @@ def run(profile,history):
         "SEEK / LinkedIn / Indeed / Jora / Hatch / Wellfound / university portals":"Not queried: no configured authorised search API.",
         "Employer screening / work rights":"Not independently verified; review each listing."}
     tasks={company:lambda p=p,b=b,c=company:employer(p,b,c) for p,b,company in BOARDS}
-    tasks["Jobicy"]=jobicy
+    same_day=next((r for r in history if r["date"]==today and str(r.get("coverage",{}).get("Jobicy","")).startswith(("Retrieved","Reused"))),None)
+    cached_jobicy=[]
+    if same_day:
+        cached_jobicy=[j for j in same_day["jobs"] if j.get("source")=="Jobicy"]
+        coverage["Jobicy"]=f"Reused {len(cached_jobicy)} leads from today's earlier search (rate-limit protection; not re-checked)"
+    else:
+        tasks["Jobicy"]=jobicy
     if os.environ.get("ADZUNA_APP_ID") and os.environ.get("ADZUNA_APP_KEY"): tasks["Adzuna"]=adzuna
     else: coverage["Adzuna"]="Not configured: optional Australian search API credentials."
     candidates=[]; ok=0
@@ -273,7 +279,7 @@ def run(profile,history):
             except Exception as e:
                 # Never print URLs/credentials or external response bodies.
                 coverage[name]=f"Unavailable ({type(e).__name__})"
-    jobs=[];seen=set()
+    jobs=list(cached_jobicy);seen={tuple(re.sub(r"\W","",j[k].lower()) for k in ("company","title","location")) for j in cached_jobicy}
     for j in sorted(candidates,key=lambda x:x["key"]):
         matched=match(j,profile,prior)
         if not matched: continue
@@ -283,7 +289,7 @@ def run(profile,history):
     jobs.sort(key=lambda j:(j["matchScore"] is not None,j["matchScore"] or -1,j["isNew"]),reverse=True)
     status="failed" if ok==0 else "partial" if ok<len(tasks) else "complete" if jobs else "no_matches"
     counts={r:sum(j["recommendation"]==r for j in jobs) for r in ("Apply now","Apply with practice")}
-    summary=f"{len(jobs)} relevant leads from {ok}/{len(tasks)} enabled feeds. {counts['Apply now']} apply-now and {counts['Apply with practice']} practice-first suggestions. Portfolio-based heuristic, not a hiring prediction. Unqueried boards and eligibility checks remain outside this search."
+    summary=f"{len(jobs)} relevant leads; {ok}/{len(tasks)} freshly queried feeds responded. {counts['Apply now']} apply-now and {counts['Apply with practice']} practice-first suggestions. Portfolio-based heuristic, not a hiring prediction. Unqueried boards and eligibility checks remain outside this search."
     report={"date":today,"status":status,"summary":summary,"coverage":coverage,"jobs":jobs,"profile":profile}
     return {"schemaVersion":1,"reports":[report]+[r for r in history if r["date"]!=today][:29]}
 def main():
