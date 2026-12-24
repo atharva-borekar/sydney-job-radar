@@ -21,10 +21,14 @@ BOARDS = [
     ("ashby", "dovetail", "Dovetail"), ("ashby", "airwallex", "Airwallex"),
     ("greenhouse", "cultureamp", "Culture Amp"),
     ("smart", "canva", "Canva"), ("smart", "Nearmap", "Nearmap"),
+    ("smart", "LendiGroup1", "Lendi Group"),
+    ("ashby", "Sitemate", "Sitemate"), ("ashby", "Lorikeet", "Lorikeet"),
+    ("ashby", "ninjatech.ai", "NinjaTech AI"), ("ashby", "Sierra", "Sierra"),
+    ("ashby", "wield", "Wield"), ("ashby", "coreflow", "Coreflow"),
 ]
 SKILLS = {
     "React": r"\breact(?:\.js|js)?\b", "TypeScript": r"\btypescript\b",
-    "JavaScript": r"\bjavascript\b", "Node.js": r"\bnode(?:\.js|js)\b",
+    "JavaScript": r"\bjavascript\b", "Node.js": r"\bnode(?:\.js|js)?\b",
     "Python": r"\bpython\b", "Django": r"\bdjango\b", "Flask": r"\bflask\b",
     "REST APIs": r"\brest(?:ful)?\b|\bapi(?:s)?\b", "SQL": r"\bsql\b",
     "PostgreSQL": r"\bpostgres(?:ql)?\b", "MongoDB": r"\bmongodb\b",
@@ -66,7 +70,7 @@ PRACTICE = {
     "C++":"Implement and benchmark a small C++ service with tests.",
 }
 TECH_TITLE = re.compile(r"\b(?:software|frontend|front.end|backend|back.end|full.stack|web|application|platform|cloud|devops|site reliability|sre|data|machine learning|ai|gis|geospatial|spatial|automation|integration|systems|security|quantitative)\b.*\b(?:engineer|developer|programmer|architect|analyst|specialist|consultant|intern)\b|\b(?:engineer|developer|programmer)\b", re.I)
-NONTECH = re.compile(r"\b(?:sales|recruitment|account executive|mechanical|civil|electrical|structural|hardware|facilities|construction|chemical|mining|petroleum|biomedical|field service)\b", re.I)
+NONTECH = re.compile(r"\b(?:sales|recruitment|account executive|mechanical|civil|electrical|electronics|structural|hardware|facilities|construction|chemical|mining|petroleum|biomedical|field service)\b", re.I)
 class Visible(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
@@ -183,6 +187,7 @@ def employment_type(meta,desc):
     if not types:
         for name,pat in [("Part-time",r"\bpart[ -]?time (?:role|position|job|opportunity|employment)|(?:role|position|job) is part[ -]?time"),("Full-time",r"\bfull[ -]?time (?:role|position|job|opportunity|employment)|(?:role|position|job) is full[ -]?time"),("Contract",r"\b(?:fixed.term|[0-9]+.month) contract\b"),("Casual",r"\bcasual (?:role|position|employment)\b"),("Internship",r"\binternship\b")]:
             if re.search(pat,d): types.append(name)
+    if "Contract" not in types and re.search(r"\b(?:fixed.term|[0-9]+[ -]month)\b.{0,20}\b(?:contract|cover|position)\b",d): types.append("Contract")
     return types or ["Unspecified"]
 def classify_requirements(desc):
     # Only skills inside an explicit requirements/qualifications section are treated as likely requirements.
@@ -219,7 +224,8 @@ def match(j,profile,previous):
     suggestions=gaps[:4] or unknown[:3]
     practice=[f"{s}: {PRACTICE.get(s,'Build a small hands-on example and prepare to explain it in an interview.')}" for s in suggestions]
     typ=employment_type(j["employment"],desc)
-    hours=re.search(r"\b\d{1,2}(?:\s*[–-]\s*\d{1,2})?\s*(?:hours|hrs|days)\s*(?:per|a|/)\s*week\b",desc,re.I)
+    if typ==["Unspecified"] and re.search(r"\bintern(?:ship)?\b",title,re.I): typ=["Internship"]
+    hours=re.search(r"\b\d{1,2}(?:\s*[–-]\s*\d{1,2})?\s*(?:hours|hrs)\s*(?:per|a|/)\s*week\b",desc,re.I)
     if re.search(r"\b(?:no|without) (?:visa )?sponsorship\b|\bsponsorship (?:is )?not (?:available|provided)\b",desc,re.I): rights="Ad mentions no sponsorship; check work rights."
     elif re.search(r"\b(?:citizenship|citizens only|permanent resident only|security clearance required)\b",desc,re.I): rights="Ad mentions citizenship/residency or clearance; verify eligibility."
     else: rights="Not independently checked"
